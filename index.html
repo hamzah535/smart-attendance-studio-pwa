@@ -595,6 +595,11 @@ body.panels-open #pwaInstallBtn, body.panels-open .toast{visibility:hidden !impo
 .cz-phone[data-tpl="modern_warm"] .pv-card{box-shadow:0 4px 12px rgba(0,0,0,.08)}
 .cz-phone[data-icon="original"] .pv-ic{border-radius:50%;background:var(--pv-soft);color:var(--pv-primary)}
 @media(max-width:760px){#attInstallBanner{padding:8px 10px;margin:6px;border-radius:12px}#attInstallBanner img{width:30px;height:30px;border-radius:8px}#attInstallBanner .sub{display:none}}
+.ai-extra-providers{margin:0 0 12px;border:1px solid var(--border);border-radius:12px;padding:10px 12px}
+.ai-extra-providers summary{cursor:pointer;font-weight:600;font-size:13px;line-height:1.7}
+.ai-extra-providers[open] summary{margin-bottom:12px}
+#providerPill{max-width:220px;white-space:nowrap}
+#netStatusLine{line-height:1.8}
 </style>
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="theme-color" content="#F26D21">
@@ -611,7 +616,7 @@ body.panels-open #pwaInstallBtn, body.panels-open .toast{visibility:hidden !impo
     <div class="logo" aria-hidden="true">ح</div>
     <div style="min-width:0">
       <h1>استوديو تطوير نظام الحضور والانصراف</h1>
-      <div class="sub">النسخة المحلية المستقلة — بدون تسجيل دخول وبدون خادم <span class="ver-badge" id="studioVersionBadge">v1.1</span></div>
+      <div class="sub">النسخة المحلية المستقلة — بدون تسجيل دخول وبدون خادم <span class="ver-badge" id="studioVersionBadge">v1.2</span></div>
     </div>
   </div>
   <div class="header-actions">
@@ -791,6 +796,7 @@ body.panels-open #pwaInstallBtn, body.panels-open .toast{visibility:hidden !impo
       <div class="field">
         <label for="aiProviderSelect">اختر المزوّد</label>
         <select id="aiProviderSelect">
+          <option value="auto">⚡ تلقائي ذكي حسب الاتصال (ينتقل تلقائياً بين المزوّدين) ✅</option>
           <option value="gemini">Google Gemini المباشر (قد يتطلب VPN في اليمن)</option>
           <option value="openrouter">OpenRouter (بدون VPN — موصى به في اليمن) ✅ يعمل بدون VPN</option>
           <option value="gemini_proxy">Gemini عبر بروكسي مخصص (بدون VPN بنفس مفتاح Gemini) ✅ يعمل بدون VPN</option>
@@ -870,6 +876,7 @@ body.panels-open #pwaInstallBtn, body.panels-open .toast{visibility:hidden !impo
         </div>
         <div class="test-result" id="connTestResult"></div>
         <div class="hint">يفحص الوصول إلى GitHub API وإلى مزوّد الذكاء الاصطناعي النشط ويقيس زمن الاستجابة، ويكشف حظر Google الجغرافي على شبكات اليمن.</div>
+        <div class="actions"><button class="btn small" type="button" id="aiCheckNowBtn">🔄 فحص الاتصال الآن</button></div>
         <div class="test-result" id="netStatusLine" role="status">حالة الاتصال: لم تُفحص بعد. يُفحص تلقائياً عند فتح الإعدادات دون تعطيل الواجهة.</div>
       </div>
 
@@ -925,7 +932,7 @@ body.panels-open #pwaInstallBtn, body.panels-open .toast{visibility:hidden !impo
       <button class="btn block" id="forceUpdateBtn" type="button">🔄 تحديث الاستوديو لأحدث نسخة</button>
       <div class="hint">يمسح النسخة المخزنة مؤقتاً (Service Worker والكاش) ويعيد تحميل أحدث نسخة من الاستوديو. مفاتيحك ومحادثاتك وإعداداتك لا تتأثر.</div>
       <div class="test-result" id="forceUpdateStatus"></div>
-      <div class="hint">إصدار واجهة الاستوديو: <strong>v1.1</strong></div>
+      <div class="hint">إصدار واجهة الاستوديو: <strong>v1.2</strong></div>
 
       <div class="section-title">روابط مباشرة لإنشاء المفاتيح</div>
       <div class="links">
@@ -977,7 +984,7 @@ var LS = {
   theme: 'smart_attendance_studio_theme_v1',
   mem: {}
 };
-var DEFAULTS = { geminiKey: '', githubToken: '', repo: 'hamzah535/smart-attendance-flutter', branch: 'main', model: 'gemini-3.8-flash', mode: 'auto', workMode: 'edit', previewGate: true, aiProvider: 'openrouter', openrouterApiKey: '', openrouterModel: OPENROUTER_DEFAULT_MODEL, geminiProxyUrl: '', openaiBaseUrl: '', openaiApiKey: '', openaiModel: '' };
+var DEFAULTS = { geminiKey: '', githubToken: '', repo: 'hamzah535/smart-attendance-flutter', branch: 'main', model: 'gemini-3.8-flash', mode: 'auto', workMode: 'edit', previewGate: true, aiProvider: 'auto', openrouterApiKey: '', openrouterModel: OPENROUTER_DEFAULT_MODEL, geminiProxyUrl: '', openaiBaseUrl: '', openaiApiKey: '', openaiModel: '' };
 var DEPRECATED_MODELS = { 'gemini-2.5-pro': 'gemini-3.8-flash', 'gemini-1.5-pro': 'gemini-3.8-flash', 'gemini-1.5-flash': 'gemini-3.8-flash' };
 var UPDATE_SERVICE_PATH = 'lib/core/services/app_update_service.dart';
 var PROTECTED_FILES = ['.github/workflows/build-apk.yml', 'android/key.properties'];
@@ -1248,6 +1255,7 @@ function findRunForCommit(runs, sha, workflowFile) {
  *  Pure functions (also exported for Node verification). No secrets here.
  * ==================================================================== */
 var AI_PROVIDERS = {
+  auto: { label: 'تلقائي ذكي حسب الاتصال (ينتقل تلقائياً بين المزوّدين)', noVpn: true },
   gemini: { label: 'Google Gemini المباشر (الحالي)', noVpn: false },
   openrouter: { label: 'OpenRouter (بدون VPN — موصى به في اليمن)', noVpn: true },
   gemini_proxy: { label: 'Gemini عبر بروكسي مخصص (بدون VPN بنفس مفتاح Gemini)', noVpn: true },
@@ -1276,8 +1284,18 @@ function buildGeminiUrl(pathAndQuery, provider, proxyBase) {
   if (p.charAt(0) !== '/') p = '/' + p;
   return base + p;
 }
+var aiGeminiRoute = '';
+function geminiRouteProvider() {
+  if (aiGeminiRoute) return aiGeminiRoute;
+  if (settings.aiProvider === 'auto') {
+    var c = aiCandidates();
+    if (c.indexOf('gemini_proxy') >= 0 && c.indexOf('gemini') >= 0 && c.indexOf('gemini_proxy') < c.indexOf('gemini')) return 'gemini_proxy';
+    return 'gemini';
+  }
+  return settings.aiProvider;
+}
 function geminiUrl(pathAndQuery) {
-  return buildGeminiUrl(pathAndQuery, settings.aiProvider, settings.geminiProxyUrl);
+  return buildGeminiUrl(pathAndQuery, geminiRouteProvider(), settings.geminiProxyUrl);
 }
 
 function normalizeOpenAIBase(base) {
@@ -1703,12 +1721,21 @@ function loadSettings() {
   if (typeof s.previewGate !== 'boolean') out.previewGate = true; // v5: preview-before-upload is ON by default for safety
   if (out.workMode !== 'ask') out.workMode = 'edit';
   out.aiProvider = normalizeProvider(out.aiProvider);
-  if (out.aiProvider === 'gemini' && !String(out.geminiKey || '').trim() && !String(out.openrouterApiKey || '').trim()) out.aiProvider = 'openrouter';
+  // One-time migration enables the requested automatic routing while preserving all saved keys.
+  if (!s.autoRoutingMigrated) out.aiProvider = 'auto';
+  out.autoRoutingMigrated = true;
   ['openrouterApiKey', 'geminiProxyUrl', 'openaiBaseUrl', 'openaiApiKey', 'openaiModel'].forEach(function (k) { if (typeof out[k] !== 'string') out[k] = ''; });
   if (typeof out.openrouterModel !== 'string' || !out.openrouterModel) out.openrouterModel = OPENROUTER_DEFAULT_MODEL;
   return out;
 }
-function saveSettings() { storageSet(LS.settings, JSON.stringify(settings)); }
+function saveSettings() {
+  storageSet(LS.settings, JSON.stringify(settings));
+  if (typeof aiRoutingReady !== 'undefined' && aiRoutingReady) {
+    if (aiSignature() !== aiRoute.signature) aiInvalidate(350);
+    else aiRenderStatus();
+  }
+}
+var aiRoutingReady = false;
 function loadChat() {
   try { var a = JSON.parse(storageGet(LS.chat) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
 }
@@ -1799,6 +1826,34 @@ function fetchWithTimeout(url, init, timeoutMs) {
     timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, timeoutMs || 10000);
   }
   return fetch(url, init).finally(function () { if (timer) clearTimeout(timer); });
+}
+
+async function aiFetch(url, init, timeoutMs) {
+  var ctrl = new AbortController();
+  var timedOut = false;
+  var timer;
+  var expired = new Promise(function (_, reject) {
+    timer = setTimeout(function () {
+      timedOut = true;
+      try { ctrl.abort(); } catch (e) {}
+      reject(aiMakeError('انتهت مهلة الاتصال (timeout)', 0, 'timeout'));
+    }, timeoutMs || 90000);
+  });
+  var request = (async function () {
+    var res = await fetch(url, Object.assign({}, init || {}, { signal: ctrl.signal }));
+    var text = await res.text();
+    return {
+      ok: res.ok, status: res.status, headers: res.headers,
+      text: async function () { return text; },
+      json: async function () { return JSON.parse(text); }
+    };
+  })();
+  try { return await Promise.race([request, expired]); }
+  catch (e) {
+    if (timedOut) throw aiMakeError('انتهت مهلة الاتصال (timeout)', 0, 'timeout');
+    var err = aiMakeError((e && e.message) || String(e), 0, 'network');
+    throw err;
+  } finally { clearTimeout(timer); }
 }
 
 async function gh(path, opts) {
@@ -1913,6 +1968,8 @@ async function fetchAvailableGeminiModels(silent) {
   }
 }
 async function geminiDirectGenerate(opts) {
+  var route = opts._provider || geminiRouteProvider();
+  var fast = !!opts._fastFailover;
   if (!settings.geminiKey) throw new Error('لم يتم إدخال مفتاح Gemini API. افتح الإعدادات وأدخله.');
   if (DEPRECATED_MODELS[settings.model]) {
     settings.model = DEPRECATED_MODELS[settings.model];
@@ -1933,14 +1990,15 @@ async function geminiDirectGenerate(opts) {
   var cachedAvail = null;
   for (var attempt = 0; attempt < 7; attempt++) {
     triedModels[model] = true;
-    var url = geminiUrl('/v1beta/models/' + encodeURIComponent(model) + ':generateContent');
+    var url = buildGeminiUrl('/v1beta/models/' + encodeURIComponent(model) + ':generateContent', route, settings.geminiProxyUrl);
     var res;
     try {
-      res = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': settings.geminiKey }, body: JSON.stringify(body) }, 90000);
+      res = await aiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': settings.geminiKey }, body: JSON.stringify(body) }, fast ? 60000 : 90000);
     } catch (e) {
       var netMsg = e && e.message ? e.message : '';
-      lastErr = new Error('تعذّر الاتصال بخدمة Gemini (تحقق من الإنترنت). ' + netMsg);
-      if (settings.aiProvider !== 'gemini_proxy' && detectGeoBlock(netMsg, 0, GEMINI_DIRECT_BASE)) {
+      lastErr = aiMakeError('تعذّر الاتصال بخدمة Gemini (تحقق من الإنترنت). ' + netMsg, 0, e && e.aiKind === 'timeout' ? 'timeout' : 'network');
+      if (fast) throw lastErr;
+      if (route !== 'gemini_proxy' && detectGeoBlock(netMsg, 0, GEMINI_DIRECT_BASE)) {
         lastErr.geoBlocked = true;
         showGeoBanner('network');
         throw lastErr;
@@ -1951,6 +2009,9 @@ async function geminiDirectGenerate(opts) {
     var data = null; try { data = JSON.parse(text); } catch (e) {}
     if (res.status === 429 || res.status >= 500) {
       lastErr = new Error('خدمة Gemini مشغولة أو تجاوزت الحد (' + res.status + ' على ' + model + '). ' + (data && data.error && data.error.message ? data.error.message : ''));
+      lastErr.status = res.status;
+      lastErr.aiFailover = true;
+      if (fast) throw lastErr;
       sameModelBusyCount++;
       if (sameModelBusyCount >= 2) {
         if (!cachedAvail) cachedAvail = await fetchAvailableGeminiModels(true);
@@ -1996,8 +2057,14 @@ async function geminiDirectGenerate(opts) {
       var ar = (res.status === 400 && /API key/i.test(m)) || res.status === 401 || res.status === 403 ? 'مفتاح Gemini غير صالح أو غير مفعّل.' : res.status === 404 ? 'النموذج «' + model + '» غير متاح لهذا المفتاح — اضغط «جلب المتاح» في الإعدادات.' : '';
       var gErr = new Error('خطأ Gemini (' + res.status + ') ' + ar + (m ? ' — ' + m : ''));
       var st = data && data.error && data.error.status ? data.error.status : '';
-      if (settings.aiProvider !== 'gemini_proxy' && detectGeoBlock(m + ' ' + st, res.status, GEMINI_DIRECT_BASE)) {
+      gErr.status = res.status;
+      if (detectGeoBlock(m + ' ' + st, res.status, GEMINI_DIRECT_BASE) || ((res.status === 400 || res.status === 403) && /location|region|country|geo.?block|unsupported country/i.test(m))) {
         gErr.geoBlocked = true;
+        gErr.aiFailover = true;
+      }
+      if (res.status === 403 || res.status === 402 || res.status === 401) gErr.aiFailover = true;
+      if (fast && gErr.aiFailover) throw gErr;
+      if (route !== 'gemini_proxy' && gErr.geoBlocked) {
         gErr.message = '🚫 خدمة Google Gemini غير متاحة من موقعك الجغرافي (حظر جغرافي — يحدث غالباً على شبكات اليمن بدون VPN). الحل: افتح ⚙️ الإعدادات واختر «OpenRouter (بدون VPN)» أو «Gemini عبر بروكسي مخصص». — ' + m;
         showGeoBanner('geo');
       }
@@ -2038,6 +2105,11 @@ function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function activeProvider() { return normalizeProvider(settings.aiProvider); }
 function providerLabel(p) {
   p = normalizeProvider(p || activeProvider());
+  if (p === 'auto') {
+    var active = aiDisplayProvider();
+    if (!active) return 'تلقائي ذكي حسب الاتصال';
+    return 'تلقائي · ' + providerLabel(active);
+  }
   if (p === 'openrouter') return 'OpenRouter · ' + (settings.openrouterModel || OPENROUTER_DEFAULT_MODEL);
   if (p === 'openai_compat') return 'OpenAI-Compatible · ' + (settings.openaiModel || '—');
   if (p === 'gemini_proxy') return 'Gemini عبر بروكسي · ' + (settings.model || DEFAULTS.model);
@@ -2045,10 +2117,12 @@ function providerLabel(p) {
 }
 function providerShort(p) {
   p = normalizeProvider(p || activeProvider());
+  if (p === 'auto') return '⚡ تلقائي';
   return p === 'openrouter' ? '🌐 OpenRouter' : p === 'openai_compat' ? '🌐 OpenAI-compat' : p === 'gemini_proxy' ? '🌐 Gemini Proxy' : '🤖 Gemini';
 }
 function activeModelName() {
   var p = activeProvider();
+  if (p === 'auto') p = aiDisplayProvider() || 'gemini';
   if (p === 'openrouter') return settings.openrouterModel || OPENROUTER_DEFAULT_MODEL;
   if (p === 'openai_compat') return settings.openaiModel || '';
   return settings.model || DEFAULTS.model;
@@ -2065,6 +2139,7 @@ async function openaiCompatGenerate(opts, provider) {
   if (!model) throw new Error('لم يتم إدخال معرّف النموذج (Model ID) لـ ' + name + '. افتح الإعدادات وأدخله.');
   var messages = geminiToChatMessages(opts.system, opts.contents);
   var useJson = true;
+  var fast = !!opts._fastFailover;
   var lastErr = null;
   for (var attempt = 0; attempt < 6; attempt++) {
     var body = { model: model, messages: messages, temperature: opts.temperature == null ? 0.2 : opts.temperature, max_tokens: 32000 };
@@ -2073,9 +2148,10 @@ async function openaiCompatGenerate(opts, provider) {
     if (isOR) { headers['X-Title'] = 'Smart Attendance Flutter Studio'; try { headers['HTTP-Referer'] = location.origin; } catch (e) {} }
     var res;
     try {
-      res = await fetchWithTimeout(openAICompatUrl(base, '/chat/completions'), { method: 'POST', headers: headers, body: JSON.stringify(body) }, 90000);
+      res = await aiFetch(openAICompatUrl(base, '/chat/completions'), { method: 'POST', headers: headers, body: JSON.stringify(body) }, fast ? 60000 : 90000);
     } catch (e) {
-      lastErr = new Error('تعذّر الاتصال بـ ' + name + ' (تحقق من الإنترنت والرابط). ' + (e && e.message ? e.message : ''));
+      lastErr = aiMakeError('تعذّر الاتصال بـ ' + name + ' (تحقق من الإنترنت والرابط). ' + (e && e.message ? e.message : ''), 0, e && e.aiKind === 'timeout' ? 'timeout' : 'network');
+      if (fast) throw lastErr;
       await sleep(1500 * (attempt + 1)); continue;
     }
     var text = await res.text();
@@ -2084,15 +2160,20 @@ async function openaiCompatGenerate(opts, provider) {
     if (!res.ok && useJson && (res.status === 400 || res.status === 404 || res.status === 422) && /response_format|json_object|json mode|structured/i.test(errMsg + text.slice(0, 500))) {
       useJson = false; continue;
     }
-    if (res.status === 429 || res.status >= 500 || (data && data.error && !res.ok && (data.error.code === 429 || data.error.code >= 500))) {
-      lastErr = new Error(name + ' مشغول أو تجاوز الحد (' + res.status + '). ' + errMsg);
+    var embeddedCode = data && data.error && typeof data.error === 'object' ? Number(data.error.code || 0) : 0;
+    if (res.status === 429 || res.status >= 500 || embeddedCode === 429 || embeddedCode >= 500) {
+      lastErr = aiMakeError(name + ' مشغول أو تجاوز الحد (' + (embeddedCode || res.status) + '). ' + errMsg, embeddedCode || res.status, (embeddedCode || res.status) === 429 ? 'rate' : 'server');
+      if (fast) throw lastErr;
       await sleep(2500 * (attempt + 1)); continue;
     }
     if (!res.ok) {
       var ar = res.status === 401 || res.status === 403 ? 'مفتاح ' + name + ' غير صالح أو لا يملك صلاحية.' : res.status === 402 ? 'الرصيد غير كافٍ لدى ' + name + '.' : res.status === 404 ? 'النموذج «' + model + '» أو الرابط غير موجود.' : '';
-      throw new Error('خطأ ' + name + ' (' + res.status + ') ' + ar + ((errMsg || text.slice(0, 300)) ? ' — ' + (errMsg || text.slice(0, 300)) : ''));
+      throw aiOpenError(res.status, errMsg || text.slice(0, 300), 'خطأ ' + name + ' (' + res.status + ') ' + ar + ((errMsg || text.slice(0, 300)) ? ' — ' + (errMsg || text.slice(0, 300)) : ''));
     }
     var parsed;
+    if (data && data.error && (detectGeoBlock(errMsg, res.status, base) || /location is not supported|unsupported country|not available in your (region|country)/i.test(errMsg))) {
+      throw aiMakeError(name + ': ' + errMsg, 403, 'geo');
+    }
     try { parsed = parseOpenAICompatResponse(data); }
     catch (pe) {
       if (data && data.error && /response_format|json/i.test(String(data.error.message || '')) && useJson) { useJson = false; continue; }
@@ -2109,24 +2190,454 @@ async function openaiCompatGenerate(opts, provider) {
   throw lastErr || new Error('فشل الاتصال بـ ' + name + '.');
 }
 
-/** Single entry point used by planner, editor, consult and auto-fix — routes to the active provider. */
-async function geminiGenerate(opts) {
-  var p = activeProvider();
-  if (p === 'openrouter' || p === 'openai_compat') return openaiCompatGenerate(opts, p);
-  if (p === 'gemini_proxy' && !String(settings.geminiProxyUrl || '').trim()) throw new Error('اخترت «Gemini عبر بروكسي مخصص» لكن رابط البروكسي غير مُدخل. افتح الإعدادات وأدخله.');
-  try {
-    return await geminiDirectGenerate(opts);
-  } catch (e) {
-    var blocked = e && (e.geoBlocked || detectGeoBlock(e.message || '', 0, GEMINI_DIRECT_BASE) || /abort|مهلة|failed to fetch|network/i.test(e.message || ''));
-    if (p === 'gemini' && blocked && String(settings.openrouterApiKey || '').trim()) {
-      toast('🌐 تعذّر Gemini بدون VPN — تم التحويل تلقائياً إلى OpenRouter');
-      return openaiCompatGenerate(opts, 'openrouter');
+
+/* ---------------------------- v1.2 real-time AI provider routing ---------------------------- */
+var AI_ROUTE_ORDER = ['gemini', 'openrouter', 'gemini_proxy', 'openai_compat'];
+var AI_ROUTE_NAMES = { gemini: 'Gemini', openrouter: 'OpenRouter', gemini_proxy: 'Gemini Proxy', openai_compat: 'مزوّد OpenAI المتوافق' };
+var AI_ROUTE_TTL = 45000;
+var aiRoute = { health: {}, checkedAt: 0, signature: '', epoch: 0, probe: null, github: null, busyProvider: '', queue: Promise.resolve(), timer: null, lastNotice: '' };
+
+function aiHas(v) { return String(v || '').trim() !== ''; }
+function aiConfigured(p) {
+  if (p === 'gemini') return aiHas(settings.geminiKey);
+  if (p === 'openrouter') return aiHas(settings.openrouterApiKey);
+  if (p === 'gemini_proxy') return aiHas(settings.geminiKey) && aiHas(settings.geminiProxyUrl);
+  if (p === 'openai_compat') return aiHas(settings.openaiApiKey) && aiHas(settings.openaiBaseUrl) && aiHas(settings.openaiModel);
+  return false;
+}
+function aiIsOnline() { return navigator.onLine !== false; }
+function aiSignature() {
+  return JSON.stringify([settings.geminiKey || '', settings.openrouterApiKey || '', settings.geminiProxyUrl || '', settings.openaiApiKey || '', settings.openaiBaseUrl || '', settings.openaiModel || '']);
+}
+function aiCooldown(h) {
+  return !!h && h.state !== 'ok' && (Date.now() - h.at) < AI_ROUTE_TTL;
+}
+function aiCandidates(forFailover) {
+  var selected = activeProvider();
+  var configured = AI_ROUTE_ORDER.filter(aiConfigured);
+  var healthy = configured.filter(function (p) { return aiRoute.health[p] && aiRoute.health[p].state === 'ok'; });
+  var unknown = configured.filter(function (p) { return !aiRoute.health[p] || (aiRoute.health[p].state !== 'ok' && !aiCooldown(aiRoute.health[p])); });
+  var failed = configured.filter(function (p) { return aiCooldown(aiRoute.health[p]); });
+  var ordered = healthy.concat(unknown, failed);
+  if (selected === 'auto') return ordered;
+  return [selected].concat(ordered.filter(function (p) { return p !== selected; }));
+}
+function aiDisplayProvider() {
+  if (aiRoute.busyProvider) return aiRoute.busyProvider;
+  var selected = activeProvider();
+  if (selected === 'auto') {
+    var c = aiCandidates();
+    return c.length ? c[0] : '';
+  }
+  return selected;
+}
+function aiOpenAiName() {
+  var b = String(settings.openaiBaseUrl || '').toLowerCase();
+  if (b.indexOf('groq.com') >= 0) return 'Groq';
+  if (b.indexOf('deepseek.com') >= 0) return 'DeepSeek';
+  if (b.indexOf('api.openai.com') >= 0) return 'OpenAI';
+  return AI_ROUTE_NAMES.openai_compat;
+}
+function aiName(p) { return p === 'openai_compat' ? aiOpenAiName() : (AI_ROUTE_NAMES[p] || p); }
+
+function aiMakeError(message, status, kind) {
+  var e = new Error(message);
+  e.status = status || 0;
+  e.aiKind = kind || '';
+  e.aiFailover = true;
+  return e;
+}
+function aiClassify(p, e) {
+  if (!e) return 'fail';
+  if (e.aiKind) return e.aiKind;
+  if (e.geoBlocked) return 'geo';
+  var s = e.status || 0;
+  if (s === 429) return 'rate';
+  if (s >= 500) return 'server';
+  if (s === 403 || s === 400) return 'geo';
+  return 'network';
+}
+function aiReason(p, e) {
+  var n = aiName(p), k = aiClassify(p, e);
+  if (k === 'geo') return 'حظر أو عدم إتاحة ' + n;
+  if (k === 'rate') return 'تجاوز حد الطلبات لدى ' + n;
+  if (k === 'server') return 'خطأ في خادم ' + n;
+  if (k === 'timeout') return 'انتهاء مهلة الاتصال بـ ' + n;
+  return 'تعذّر الاتصال بـ ' + n;
+}
+function aiCanFailover(e) {
+  if (!e || e.aborted || (busy && abortRequested)) return false;
+  if (e.aiFailover) return true;
+  var s = e.status || 0;
+  if (e.geoBlocked || s === 429 || s >= 500 || s === 402 || s === 401 || s === 403 || s === 404) return true;
+  var m = String(e.message || '');
+  return /failed to fetch|networkerror|load failed|network request failed|abort|timeout|مهلة|تعذّر الاتصال|user location is not supported/i.test(m);
+}
+function aiMark(p, state, reason) {
+  aiRoute.health[p] = { state: state, at: Date.now(), reason: reason || '' };
+  aiRenderStatus();
+}
+
+function aiProbeOne(p) {
+  var url = '', headers = {};
+  if (p === 'gemini') {
+    url = buildGeminiUrl('/v1beta/models?pageSize=1', 'gemini', '');
+    headers['x-goog-api-key'] = settings.geminiKey;
+  } else if (p === 'gemini_proxy') {
+    url = buildGeminiUrl('/v1beta/models?pageSize=1', 'gemini_proxy', settings.geminiProxyUrl);
+    headers['x-goog-api-key'] = settings.geminiKey;
+  } else if (p === 'openrouter') {
+    url = OPENROUTER_BASE + '/key';
+    headers.Authorization = 'Bearer ' + settings.openrouterApiKey;
+  } else {
+    url = openAICompatUrl(normalizeOpenAIBase(settings.openaiBaseUrl), '/models');
+    headers.Authorization = 'Bearer ' + settings.openaiApiKey;
+  }
+  return aiTimedRequest(url, { headers: headers }, 3500).then(function (r) {
+    if (r.error) return { state: 'fail', reason: r.error };
+    if (r.ok) return { state: 'ok' };
+    // Some OpenAI-compatible services do not implement the models endpoint.
+    if (p === 'openai_compat' && (r.status === 404 || r.status === 405)) return { state: 'ok' };
+    var msg = errText(r);
+    if (r.status === 403 || detectGeoBlock(msg, r.status, url)) return { state: p === 'gemini' ? 'geo' : 'fail', reason: 'HTTP ' + r.status };
+    return { state: 'fail', reason: 'HTTP ' + r.status };
+  });
+}
+async function aiTimedRequest(url, init, ms) {
+  var ctrl = new AbortController();
+  var timer = null;
+  var timeout = new Promise(function (resolve) {
+    timer = setTimeout(function () {
+      try { ctrl.abort(); } catch (e) {}
+      resolve({ ok: false, status: 0, error: 'انتهت مهلة الاتصال' });
+    }, ms);
+  });
+  var request = (async function () {
+    try {
+      var opts = Object.assign({ cache: 'no-store' }, init || {}, { signal: ctrl.signal });
+      var res = await fetch(url, opts);
+      var text = await res.text();
+      var data = null;
+      try { data = JSON.parse(text); } catch (e) {}
+      return { ok: res.ok, status: res.status, text: text, data: data };
+    } catch (e) {
+      return { ok: false, status: 0, error: e && e.name === 'AbortError' ? 'انتهت مهلة الاتصال' : ((e && e.message) || String(e)) };
     }
-    if (p === 'gemini' && blocked) showGeoBanner('network');
-    throw e;
+  })();
+  try { return await Promise.race([request, timeout]); }
+  finally { clearTimeout(timer); }
+}
+
+function aiProbe(force, includeGithub) {
+  var sig = aiSignature();
+  if (sig !== aiRoute.signature) {
+    aiRoute.epoch++;
+    aiRoute.signature = sig;
+    aiRoute.health = {};
+    aiRoute.checkedAt = 0;
+    aiRoute.probe = null;
+  }
+  if (!aiIsOnline()) {
+    AI_ROUTE_ORDER.forEach(function (p) {
+      if (aiConfigured(p)) aiRoute.health[p] = { state: 'fail', at: Date.now(), reason: 'غير متصل' };
+    });
+    aiRoute.github = { state: 'fail', at: Date.now() };
+    aiRoute.checkedAt = Date.now();
+    aiRenderStatus();
+    return Promise.resolve();
+  }
+  var fresh = aiRoute.checkedAt && Date.now() - aiRoute.checkedAt < AI_ROUTE_TTL;
+  if (!force && fresh && (!includeGithub || (aiRoute.github && Date.now() - aiRoute.github.at < AI_ROUTE_TTL))) {
+    aiRenderStatus();
+    return Promise.resolve();
+  }
+  if (!force && aiRoute.probe) {
+    if (includeGithub && !aiRoute.probe.withGithub) {
+      return aiRoute.probe.then(function () { return aiProbe(false, true); });
+    }
+    return aiRoute.probe;
+  }
+  var epoch = ++aiRoute.epoch;
+  var list = AI_ROUTE_ORDER.filter(aiConfigured);
+  var tasks = list.map(function (p) {
+    var started = Date.now();
+    return aiProbeOne(p).then(function (result) {
+      if (epoch !== aiRoute.epoch) return;
+      var prev = aiRoute.health[p];
+      // Do not overwrite a newer failure recorded by an actual generation request.
+      if (prev && prev.fromRequest && aiCooldown(prev) && result.state === 'ok' && prev.kind === 'rate') return;
+      if (prev && prev.fromRequest && prev.at > started) return;
+      aiRoute.health[p] = { state: result.state, at: Date.now(), reason: result.reason || '' };
+      aiRenderStatus();
+    });
+  });
+  if (includeGithub) {
+    tasks.push(aiTimedRequest('https://api.github.com/', { headers: settings.githubToken ? { Authorization: 'Bearer ' + settings.githubToken } : {} }, 3500).then(function (r) {
+      if (epoch !== aiRoute.epoch) return;
+      aiRoute.github = { state: !r.error && r.ok ? 'ok' : 'fail', at: Date.now() };
+      aiRenderStatus();
+    }));
+  }
+  var promise = Promise.all(tasks).then(function () {
+    if (epoch === aiRoute.epoch) {
+      aiRoute.checkedAt = Date.now();
+      aiRoute.probe = null;
+      var g = aiRoute.health.gemini;
+      if (g && g.state === 'ok' && $('geoBanner')) $('geoBanner').hidden = true;
+    }
+    aiRenderStatus();
+  });
+  promise.withGithub = !!includeGithub;
+  aiRoute.probe = promise;
+  return promise;
+}
+
+function aiInvalidate(delay) {
+  aiRoute.epoch++;
+  aiRoute.health = {};
+  aiRoute.checkedAt = 0;
+  aiRoute.probe = null;
+  aiRoute.github = null;
+  aiRenderStatus();
+  clearTimeout(aiRoute.timer);
+  aiRoute.timer = setTimeout(function () {
+    aiProbe(true, !!($('settingsModal') && $('settingsModal').classList.contains('open')));
+  }, delay == null ? 300 : delay);
+}
+
+function aiStateText(p) {
+  var token = p === 'gemini' ? settings.geminiKey :
+    p === 'openrouter' ? settings.openrouterApiKey :
+    p === 'gemini_proxy' ? (settings.geminiProxyUrl ? settings.geminiKey : '') : settings.openaiApiKey;
+  if (!aiConfigured(p)) {
+    if (aiHas(token)) return 'إعداد غير مكتمل';
+    return 'بلا مفتاح';
+  }
+  if (!aiIsOnline()) return 'محجوب أو غير متاح';
+  var h = aiRoute.health[p];
+  if (!h) return 'جارٍ الفحص';
+  if (h.state === 'ok') return 'متاح';
+  return 'محجوب أو غير متاح';
+}
+function aiRenderStatus() {
+  var pill = $('providerPill');
+  if (pill && typeof settings !== 'undefined' && settings) {
+    var selected = activeProvider(), p = aiDisplayProvider();
+    if (!aiIsOnline()) {
+      pill.textContent = '📵 غير متصل';
+      pill.classList.remove('novpn');
+      pill.title = 'الهاتف غير متصل بالإنترنت';
+    } else if (selected === 'auto') {
+      pill.textContent = '⚡ تلقائي · ' + (p ? aiName(p) : 'أضف مفتاحاً');
+      pill.classList.toggle('novpn', !!p && p !== 'gemini');
+      pill.title = 'اختيار تلقائي لمزوّد الذكاء الاصطناعي حسب الاتصال — اضغط لفتح الإعدادات';
+    } else if (aiRoute.busyProvider && aiRoute.busyProvider !== selected) {
+      pill.textContent = '⚡ بديل · ' + aiName(aiRoute.busyProvider);
+      pill.classList.toggle('novpn', aiRoute.busyProvider !== 'gemini');
+    } else {
+      pill.textContent = providerShort(selected);
+      pill.classList.toggle('novpn', !!AI_PROVIDERS[selected].noVpn);
+      pill.title = 'مزوّد الذكاء الاصطناعي: ' + providerLabel(selected) + ' — اضغط لفتح الإعدادات';
+    }
+  }
+  var el = $('netStatusLine');
+  if (el && typeof settings !== 'undefined' && settings) {
+    var gh = !aiIsOnline() ? 'محجوب أو غير متاح' : (!aiRoute.github ? 'جارٍ الفحص' : (aiRoute.github.state === 'ok' ? 'متاح' : 'محجوب أو غير متاح'));
+    var lines = ['GitHub: ' + gh];
+    AI_ROUTE_ORDER.forEach(function (p) { lines.push(aiName(p) + ': ' + aiStateText(p)); });
+    var active = aiDisplayProvider();
+    if (!aiIsOnline()) lines.push('📵 الهاتف غير متصل بالإنترنت');
+    else if (active) lines.push('المسار الحالي: ' + (activeProvider() === 'auto' ? '⚡ تلقائي · ' : '') + aiName(active));
+    if (aiRoute.lastNotice) lines.push(aiRoute.lastNotice);
+    el.className = 'test-result' + (!aiIsOnline() ? ' err' : '');
+    el.innerHTML = lines.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('');
   }
 }
 
+function aiNotice(text) {
+  aiRoute.lastNotice = text;
+  toast('⚡ ' + text);
+  try { addMsg({ role: 'assistant', text: '⚡ ' + text }); } catch (e) {}
+  aiRenderStatus();
+}
+
+async function aiRunProvider(p, opts) {
+  var routed = Object.assign({}, opts, { _provider: p });
+  if (p === 'openrouter' || p === 'openai_compat') return openaiCompatGenerate(routed, p);
+  if (p === 'gemini_proxy' && !aiHas(settings.geminiProxyUrl)) throw new Error('اخترت «Gemini عبر بروكسي مخصص» لكن رابط البروكسي غير مُدخل. افتح الإعدادات وأدخله.');
+  aiGeminiRoute = p;
+  try { return await geminiDirectGenerate(routed); }
+  finally { aiGeminiRoute = ''; }
+}
+
+async function aiDispatch(opts) {
+  var selected = activeProvider();
+  if (!aiIsOnline()) {
+    aiRenderStatus();
+    throw new Error('📵 الهاتف غير متصل بالإنترنت. أعد المحاولة عند عودة الاتصال.');
+  }
+  var configured = AI_ROUTE_ORDER.filter(aiConfigured);
+  if (selected === 'auto' && !configured.length) {
+    throw new Error('أدخل مفتاح OpenRouter أو Gemini أو أي مزوّد آخر من ⚙️ الإعدادات.');
+  }
+  if (selected === 'auto') await aiProbe(false, false);
+  var initial = aiCandidates();
+  if (selected === 'auto' && initial.length && initial.every(function (p) { return aiCooldown(aiRoute.health[p]); })) {
+    // Allow one fresh check if everything previously failed.
+    await aiProbe(true, false);
+    initial = aiCandidates();
+  }
+  var tried = [], errors = [];
+  var candidates = initial.slice();
+  while (candidates.length) {
+    if (abortRequested && busy) checkAbort();
+    var p = candidates.shift();
+    if (tried.indexOf(p) >= 0) continue;
+    tried.push(p);
+    var remaining = aiCandidates().filter(function (x) { return tried.indexOf(x) < 0 && aiConfigured(x); });
+    aiRoute.busyProvider = p;
+    aiRenderStatus();
+    try {
+      var result = await aiRunProvider(p, Object.assign({}, opts, { _fastFailover: remaining.length > 0 }));
+      aiRoute.busyProvider = '';
+      aiMark(p, 'ok');
+      if (p === 'gemini' && $('geoBanner')) $('geoBanner').hidden = true;
+      return result;
+    } catch (e) {
+      aiRoute.busyProvider = '';
+      if (!aiCanFailover(e)) { aiRenderStatus(); throw e; }
+      var kind = aiClassify(p, e);
+      aiRoute.health[p] = { state: kind === 'geo' ? 'geo' : 'fail', at: Date.now(), fromRequest: true, kind: kind, reason: String(e.message || '').slice(0, 160) };
+      errors.push(aiName(p) + ': ' + String(e && e.message || e));
+      candidates = aiCandidates().filter(function (x) { return tried.indexOf(x) < 0 && aiConfigured(x); });
+      if (candidates.length && aiIsOnline()) {
+        aiNotice('تم التبديل تلقائياً إلى ' + aiName(candidates[0]) + ' بسبب ' + aiReason(p, e));
+      } else {
+        aiRenderStatus();
+        break;
+      }
+    }
+  }
+  aiRoute.busyProvider = '';
+  aiRenderStatus();
+  if (errors.length === 1) throw new Error(errors[0].slice(errors[0].indexOf(': ') + 2));
+  throw new Error('تعذّر تنفيذ الطلب عبر جميع مزوّدي الذكاء الاصطناعي المضبوطين.\n' + errors.join('\n'));
+}
+
+async function geminiGenerate(opts) {
+  var run = aiRoute.queue.then(function () { return aiDispatch(opts); });
+  aiRoute.queue = run.then(function () {}, function () { aiRoute.busyProvider = ''; aiRenderStatus(); });
+  return run;
+}
+
+function aiSetupSettingsLayout() {
+  var or = $('providerBoxOpenrouter');
+  if (!or || $('providerBoxGemini')) return;
+  var gem = document.createElement('div');
+  gem.className = 'provider-box';
+  gem.id = 'providerBoxGemini';
+  var key = $('geminiKey') && $('geminiKey').closest('.field');
+  var model = $('modelSelect') && $('modelSelect').closest('.field');
+  if (key) gem.appendChild(key);
+  if (model) gem.appendChild(model);
+  or.parentNode.insertBefore(gem, or.nextSibling);
+
+  var extra = document.createElement('details');
+  extra.id = 'aiExtraProviders';
+  extra.className = 'ai-extra-providers';
+  extra.innerHTML = '<summary>➕ مزوّدون إضافيون اختياريون (بروكسي Gemini، Groq، DeepSeek، رابط مخصص)</summary>';
+  var proxy = $('providerBoxProxy'), openai = $('providerBoxOpenai');
+  gem.parentNode.insertBefore(extra, gem.nextSibling);
+}
+function aiRenderProviderLayout() {
+  aiSetupSettingsLayout();
+  var extra = $('aiExtraProviders'), proxy = $('providerBoxProxy'), openai = $('providerBoxOpenai'), gem = $('providerBoxGemini');
+  if (!extra) return;
+  var p = normalizeProvider($('aiProviderSelect') ? $('aiProviderSelect').value : settings.aiProvider);
+  if (p === 'auto') {
+    gem.hidden = false;
+    extra.hidden = false;
+    extra.appendChild(proxy);
+    extra.appendChild(openai);
+    proxy.hidden = false;
+    openai.hidden = false;
+  } else {
+    extra.parentNode.insertBefore(proxy, extra);
+    extra.parentNode.insertBefore(openai, extra);
+    extra.hidden = true;
+    gem.hidden = false;
+  }
+}
+
+function initAiRouting() {
+  aiRenderProviderLayout();
+  var checkNow = $('aiCheckNowBtn');
+  if (checkNow) checkNow.addEventListener('click', function () {
+    readSettingsForm();
+    aiRoute.lastNotice = '';
+    aiProbe(true, true);
+  });
+  window.addEventListener('online', function () { aiInvalidate(200); });
+  window.addEventListener('offline', function () { aiInvalidate(0); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') aiInvalidate(200);
+  });
+  window.addEventListener('focus', function () { aiProbe(false, false); });
+  var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (conn) {
+    if (conn.addEventListener) conn.addEventListener('change', function () { aiInvalidate(300); });
+    else if ('onchange' in conn) conn.onchange = function () { aiInvalidate(300); };
+  }
+  var modal = $('settingsModal');
+  if (modal && window.MutationObserver) {
+    var wasOpen = modal.classList.contains('open');
+    new MutationObserver(function () {
+      var open = modal.classList.contains('open');
+      if (open && !wasOpen) {
+        aiRenderProviderLayout();
+        aiProbe(false, true);
+      }
+      wasOpen = open;
+    }).observe(modal, { attributes: true, attributeFilter: ['class'] });
+  }
+  $('aiProviderSelect').addEventListener('change', function () {
+    aiRoute.lastNotice = '';
+    aiRenderStatus();
+    aiProbe(false, true);
+  });
+  var saveTimer = null;
+  ['geminiKey', 'openrouterApiKey', 'geminiProxyUrl', 'openaiBaseUrl', 'openaiApiKey', 'openaiModel'].forEach(function (id) {
+    var input = $(id); if (!input) return;
+    input.addEventListener('change', function () {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(function () {
+        readSettingsForm();
+        aiRenderStatus();
+        aiProbe(false, true);
+      }, 250);
+    });
+  });
+  setInterval(function () {
+    if (document.visibilityState !== 'visible') return;
+    if (AI_ROUTE_ORDER.some(aiConfigured)) aiProbe(false, !!($('settingsModal') && $('settingsModal').classList.contains('open')));
+  }, AI_ROUTE_TTL);
+  aiRoute.signature = aiSignature();
+  aiRoutingReady = true;
+  aiRenderStatus();
+  setTimeout(function () {
+    try { aiProbe(false, false); } catch (e) {}
+  }, 600);
+}
+
+
+function aiOpenError(status, detail, message) {
+  var geo = (status === 400 || status === 403) && /location is not supported|unsupported country|not available in your (region|country)|country.*not supported|region.*not supported/i.test(String(detail || ''));
+  var e = new Error(message);
+  e.status = status;
+  e.geoBlocked = geo;
+  if (geo || status === 401 || status === 402 || status === 403 || status === 404 || status === 408 || status === 429 || status >= 500) e.aiFailover = true;
+  return e;
+}
 /* ---------------------------- connection tests ---------------------------- */
 async function testGemini() {
   readSettingsForm();
@@ -2409,7 +2920,10 @@ function checkAbort() { if (abortRequested) { var e = new Error('تم إيقاف
 function missingAiKeys() {
   var p = activeProvider();
   var missing = [];
-  if (p === 'openrouter') { if (!settings.openrouterApiKey) missing.push('مفتاح OpenRouter'); }
+  if (p === 'auto') {
+    if (!AI_ROUTE_ORDER.some(aiConfigured)) missing.push('مفتاح OpenRouter أو Gemini أو أي مزوّد آخر');
+  }
+  else if (p === 'openrouter') { if (!settings.openrouterApiKey) missing.push('مفتاح OpenRouter'); }
   else if (p === 'openai_compat') {
     if (!settings.openaiBaseUrl) missing.push('رابط المزوّد (Base URL)');
     if (!settings.openaiApiKey) missing.push('مفتاح المزوّد المتوافق مع OpenAI');
@@ -3106,6 +3620,7 @@ function init() {
   initV9();
   initV10();
   initAttendanceStudio();
+  initAiRouting();
   $('composerPresetsBtn').addEventListener('click', function () { renderPresets(); openModal('presetsModal'); });
   $('composerFilesBtn').addEventListener('click', openFiles);
   // Resume polling for committed jobs whose build was still pending
@@ -3118,7 +3633,7 @@ function init() {
  *  v5 — smart services (consult mode, diff gate, auto-fix, explorer,
  *  presets, sessions, force update). All keys stay in localStorage only.
  * ==================================================================== */
-var STUDIO_VERSION = 'v1.1';
+var STUDIO_VERSION = 'v1.2';
 var LS5 = {
   sessions: 'smart_attendance_studio_sessions_v5',
   prompts: 'smart_attendance_studio_custom_prompts_v5'
@@ -4085,21 +4600,18 @@ var CLOUDFLARE_WORKER_CODE = [
 ].join('\n');
 
 /* ---------------------------- provider settings ---------------------------- */
-function updateProviderPill() {
-  var el = $('providerPill'); if (!el) return;
-  var p = activeProvider();
-  el.textContent = providerShort(p);
-  el.classList.toggle('novpn', !!AI_PROVIDERS[p].noVpn);
-  el.title = 'مزوّد الذكاء الاصطناعي: ' + providerLabel(p) + ' — اضغط لفتح الإعدادات';
-}
+function updateProviderPill() { aiRenderStatus(); }
 function renderProviderBoxes() {
   var p = normalizeProvider($('aiProviderSelect') ? $('aiProviderSelect').value : settings.aiProvider);
-  if ($('providerBoxOpenrouter')) $('providerBoxOpenrouter').hidden = p !== 'openrouter';
+  if ($('providerBoxOpenrouter')) $('providerBoxOpenrouter').hidden = !(p === 'openrouter' || p === 'auto');
   if ($('providerBoxProxy')) $('providerBoxProxy').hidden = p !== 'gemini_proxy';
   if ($('providerBoxOpenai')) $('providerBoxOpenai').hidden = p !== 'openai_compat';
+  aiRenderProviderLayout();
   var hint = $('providerHint');
   if (hint) {
-    hint.innerHTML = p === 'gemini'
+    hint.innerHTML = p === 'auto'
+      ? 'أدخل مفتاح OpenRouter أو Gemini، أو كليهما. يختار الاستوديو المزوّد المتاح حسب اتصال هاتفك، وينتقل تلقائياً إلى مزوّد آخر محفوظ عند تعذّر الاتصال أو الحظر أو انتهاء المهلة أو تجاوز حد الطلبات.'
+      : p === 'gemini'
       ? '⚠️ Gemini المباشر يتصل بـ <code>generativelanguage.googleapis.com</code> الذي قد تحظره Google جغرافياً على شبكات اليمن بدون VPN. إن واجهت مشكلة اختر <span class="novpn-badge">✅ يعمل بدون VPN</span> أحد الخيارات الأخرى.'
       : '<span class="novpn-badge">✅ يعمل بدون VPN</span> ' + esc(AI_PROVIDERS[p].label) + (p === 'gemini_proxy' ? ' — يستخدم نفس مفتاح Gemini المحفوظ.' : '');
   }
@@ -4190,41 +4702,8 @@ function errText(r) {
 }
 
 async function refreshNetStatusLine() {
-  var el = $('netStatusLine');
-  if (!el) return;
-  el.className = 'test-result';
-  el.textContent = '⏳ جاري فحص GitHub ومزوّد الذكاء الاصطناعي...';
-  var p = activeProvider();
-  var ghP = timedFetch('https://api.github.com/', { headers: settings.githubToken ? { 'Authorization': 'Bearer ' + settings.githubToken } : {} }, 8000);
-  var aiUrl = '';
-  var aiInit = {};
-  if (p === 'openrouter') {
-    aiUrl = OPENROUTER_BASE + '/models';
-  } else if (p === 'openai_compat') {
-    var base = settings.openaiBaseUrl || '';
-    if (!base) {
-      var gh0 = await ghP;
-      el.textContent = 'GitHub: ' + (gh0.error ? 'غير متاح — ' + gh0.error : 'متاح (' + gh0.status + ')') + ' · الذكاء الاصطناعي: لم يُدخل رابط المزوّد بعد.';
-      return;
-    }
-    aiUrl = openAICompatUrl(base, '/models');
-    if (settings.openaiApiKey) aiInit.headers = { 'Authorization': 'Bearer ' + settings.openaiApiKey };
-  } else {
-    aiUrl = geminiUrl('/v1beta/models?pageSize=1');
-    if (settings.geminiKey) aiInit.headers = { 'x-goog-api-key': settings.geminiKey };
-  }
-  var pair = await Promise.all([ghP, timedFetch(aiUrl, aiInit, 8000)]);
-  var ghR = pair[0], aiR = pair[1];
-  var ghTxt = ghR.error ? ('غير متاح — ' + ghR.error) : ('متاح (' + ghR.status + '، ' + ghR.ms + ' ms)');
-  var aiName = providerShort(p);
-  var aiMsg = errText(aiR);
-  var geo = (p === 'gemini') && (detectGeoBlock(aiMsg, aiR.status, GEMINI_DIRECT_BASE) || (!!aiR.error && detectGeoBlock(aiR.error, 0, GEMINI_DIRECT_BASE)));
-  var aiTxt;
-  if (geo) aiTxt = 'محظور جغرافياً بدون VPN — اختر OpenRouter أو Groq أو DeepSeek';
-  else if (aiR.error) aiTxt = 'غير متاح — ' + aiR.error;
-  else aiTxt = 'استجاب (' + aiR.status + '، ' + aiR.ms + ' ms)';
-  el.className = 'test-result' + ((ghR.error || aiR.error || geo) ? ' err' : ' ok');
-  el.textContent = 'GitHub: ' + ghTxt + ' · ' + aiName + ': ' + aiTxt;
+  aiRenderStatus();
+  return aiProbe(false, true);
 }
 
 async function runConnectionTest() {
@@ -4241,6 +4720,25 @@ async function runConnectionTest() {
 
   var p = activeProvider();
   var aiOk = false, geo = false, aiLine = '';
+  if (p === 'auto') {
+    await aiProbe(true, true);
+    var configured = AI_ROUTE_ORDER.filter(aiConfigured);
+    configured.forEach(function (c) {
+      var ok = aiRoute.health[c] && aiRoute.health[c].state === 'ok';
+      if (ok) aiOk = true;
+      lines.push((ok ? '✅ ' : '❌ ') + esc(aiName(c)) + ': ' + aiStateText(c));
+    });
+    if (!configured.length) lines.push('لم يتم إدخال أي مفتاح للذكاء الاصطناعي بعد.');
+    var chosen = aiDisplayProvider();
+    if (aiOk) lines.push('⚡ المسار الحالي: ' + esc(aiName(chosen)));
+    out.innerHTML = lines.join('<br>');
+    out.className = 'test-result' + (ghOk && aiOk ? ' ok' : ' err');
+    pill.className = 'conn-pill ' + (ghOk && aiOk ? 'ok' : 'err');
+    pill.textContent = ghOk && aiOk ? '✅ متصل — ' + aiName(chosen) : '❌ تحقق من الاتصال والمفاتيح';
+    btn.disabled = false;
+    updateProviderPill();
+    return;
+  }
   if (p === 'openrouter') {
     var or = await timedFetch(OPENROUTER_BASE + '/models');
     aiOk = or.ok;

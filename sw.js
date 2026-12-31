@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smart-attendance-studio-pwa-v1.1';
+const CACHE_NAME = 'smart-attendance-studio-pwa-v1.2';
 const CACHE_PREFIX = 'smart-attendance-studio-pwa-';
 const SHELL_ROOT = './';
 const SHELL_DOC = './index.html';
