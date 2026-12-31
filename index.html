@@ -611,7 +611,7 @@ body.panels-open #pwaInstallBtn, body.panels-open .toast{visibility:hidden !impo
     <div class="logo" aria-hidden="true">ح</div>
     <div style="min-width:0">
       <h1>استوديو تطوير نظام الحضور والانصراف</h1>
-      <div class="sub">النسخة المحلية المستقلة — بدون تسجيل دخول وبدون خادم <span class="ver-badge" id="studioVersionBadge">v11</span></div>
+      <div class="sub">النسخة المحلية المستقلة — بدون تسجيل دخول وبدون خادم <span class="ver-badge" id="studioVersionBadge">v1.1</span></div>
     </div>
   </div>
   <div class="header-actions">
@@ -791,7 +791,7 @@ body.panels-open #pwaInstallBtn, body.panels-open .toast{visibility:hidden !impo
       <div class="field">
         <label for="aiProviderSelect">اختر المزوّد</label>
         <select id="aiProviderSelect">
-          <option value="gemini">Google Gemini المباشر (الحالي — قد يتطلب VPN في اليمن)</option>
+          <option value="gemini">Google Gemini المباشر (قد يتطلب VPN في اليمن)</option>
           <option value="openrouter">OpenRouter (بدون VPN — موصى به في اليمن) ✅ يعمل بدون VPN</option>
           <option value="gemini_proxy">Gemini عبر بروكسي مخصص (بدون VPN بنفس مفتاح Gemini) ✅ يعمل بدون VPN</option>
           <option value="openai_compat">مزوّد متوافق مع OpenAI (Groq / DeepSeek / مخصص — بدون VPN) ✅ يعمل بدون VPN</option>
@@ -870,6 +870,7 @@ body.panels-open #pwaInstallBtn, body.panels-open .toast{visibility:hidden !impo
         </div>
         <div class="test-result" id="connTestResult"></div>
         <div class="hint">يفحص الوصول إلى GitHub API وإلى مزوّد الذكاء الاصطناعي النشط ويقيس زمن الاستجابة، ويكشف حظر Google الجغرافي على شبكات اليمن.</div>
+        <div class="test-result" id="netStatusLine" role="status">حالة الاتصال: لم تُفحص بعد. يُفحص تلقائياً عند فتح الإعدادات دون تعطيل الواجهة.</div>
       </div>
 
       <div class="field">
@@ -924,7 +925,7 @@ body.panels-open #pwaInstallBtn, body.panels-open .toast{visibility:hidden !impo
       <button class="btn block" id="forceUpdateBtn" type="button">🔄 تحديث الاستوديو لأحدث نسخة</button>
       <div class="hint">يمسح النسخة المخزنة مؤقتاً (Service Worker والكاش) ويعيد تحميل أحدث نسخة من الاستوديو. مفاتيحك ومحادثاتك وإعداداتك لا تتأثر.</div>
       <div class="test-result" id="forceUpdateStatus"></div>
-      <div class="hint">إصدار واجهة الاستوديو: <strong>v11</strong></div>
+      <div class="hint">إصدار واجهة الاستوديو: <strong>v1.1</strong></div>
 
       <div class="section-title">روابط مباشرة لإنشاء المفاتيح</div>
       <div class="links">
@@ -976,7 +977,7 @@ var LS = {
   theme: 'smart_attendance_studio_theme_v1',
   mem: {}
 };
-var DEFAULTS = { geminiKey: '', githubToken: '', repo: 'hamzah535/smart-attendance-flutter', branch: 'main', model: 'gemini-3.8-flash', mode: 'auto', workMode: 'edit', previewGate: true, aiProvider: 'gemini', openrouterApiKey: '', openrouterModel: OPENROUTER_DEFAULT_MODEL, geminiProxyUrl: '', openaiBaseUrl: '', openaiApiKey: '', openaiModel: '' };
+var DEFAULTS = { geminiKey: '', githubToken: '', repo: 'hamzah535/smart-attendance-flutter', branch: 'main', model: 'gemini-3.8-flash', mode: 'auto', workMode: 'edit', previewGate: true, aiProvider: 'openrouter', openrouterApiKey: '', openrouterModel: OPENROUTER_DEFAULT_MODEL, geminiProxyUrl: '', openaiBaseUrl: '', openaiApiKey: '', openaiModel: '' };
 var DEPRECATED_MODELS = { 'gemini-2.5-pro': 'gemini-3.8-flash', 'gemini-1.5-pro': 'gemini-3.8-flash', 'gemini-1.5-flash': 'gemini-3.8-flash' };
 var UPDATE_SERVICE_PATH = 'lib/core/services/app_update_service.dart';
 var PROTECTED_FILES = ['.github/workflows/build-apk.yml', 'android/key.properties'];
@@ -1702,6 +1703,7 @@ function loadSettings() {
   if (typeof s.previewGate !== 'boolean') out.previewGate = true; // v5: preview-before-upload is ON by default for safety
   if (out.workMode !== 'ask') out.workMode = 'edit';
   out.aiProvider = normalizeProvider(out.aiProvider);
+  if (out.aiProvider === 'gemini' && !String(out.geminiKey || '').trim() && !String(out.openrouterApiKey || '').trim()) out.aiProvider = 'openrouter';
   ['openrouterApiKey', 'geminiProxyUrl', 'openaiBaseUrl', 'openaiApiKey', 'openaiModel'].forEach(function (k) { if (typeof out[k] !== 'string') out[k] = ''; });
   if (typeof out.openrouterModel !== 'string' || !out.openrouterModel) out.openrouterModel = OPENROUTER_DEFAULT_MODEL;
   return out;
@@ -1742,7 +1744,7 @@ function initTheme() {
 
 /* ---------------------------- drawers / modal ---------------------------- */
 function isDesktop() { return window.innerWidth >= 1025; }
-function openSettings() { $('settingsModal').classList.add('open'); $('overlay').classList.add('show'); fillSettingsForm(); }
+function openSettings() { $('settingsModal').classList.add('open'); $('overlay').classList.add('show'); fillSettingsForm(); setTimeout(function () { try { refreshNetStatusLine(); } catch (e) {} }, 0); }
 function closeSettings() { $('settingsModal').classList.remove('open'); if (!$('buildsDrawer').classList.contains('open') || isDesktop()) $('overlay').classList.remove('show'); }
 function openBuilds() { if (isDesktop()) return; $('buildsDrawer').classList.add('open'); $('overlay').classList.add('show'); refreshBuildsPanel(); }
 function closeBuilds() { $('buildsDrawer').classList.remove('open'); if (!$('settingsModal').classList.contains('open')) $('overlay').classList.remove('show'); }
@@ -1787,6 +1789,18 @@ function ghHeaders(extra) {
   if (extra) Object.keys(extra).forEach(function (k) { h[k] = extra[k]; });
   return h;
 }
+
+function fetchWithTimeout(url, init, timeoutMs) {
+  init = Object.assign({}, init || {});
+  var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var timer = null;
+  if (ctrl) {
+    if (!init.signal) init.signal = ctrl.signal;
+    timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, timeoutMs || 10000);
+  }
+  return fetch(url, init).finally(function () { if (timer) clearTimeout(timer); });
+}
+
 async function gh(path, opts) {
   opts = opts || {};
   var url = path.indexOf('http') === 0 ? path : 'https://api.github.com' + path;
@@ -1794,7 +1808,7 @@ async function gh(path, opts) {
   if (opts.body) init.body = JSON.stringify(opts.body);
   var res;
   var ghCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-  var ghTimer = ghCtrl ? setTimeout(function () { try { ghCtrl.abort(); } catch (x) {} }, opts.timeoutMs || 20000) : null;
+  var ghTimer = ghCtrl ? setTimeout(function () { try { ghCtrl.abort(); } catch (x) {} }, opts.timeoutMs || 10000) : null;
   if (ghCtrl) init.signal = ghCtrl.signal;
   try { res = await fetch(url, init); }
   catch (e) {
@@ -1831,7 +1845,7 @@ async function ghFileText(path, ref) {
   if (data.content) return data.content;
   if (data.download_url) {
     var dlCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-    var dlTimer = dlCtrl ? setTimeout(function () { try { dlCtrl.abort(); } catch (x) {} }, 20000) : null;
+    var dlTimer = dlCtrl ? setTimeout(function () { try { dlCtrl.abort(); } catch (x) {} }, 10000) : null;
     try { var rr = await fetch(data.download_url, dlCtrl ? { signal: dlCtrl.signal } : undefined); var dlText = await rr.text(); return dlText; }
     finally { if (dlTimer) clearTimeout(dlTimer); }
   }
@@ -1857,7 +1871,7 @@ async function fetchAvailableGeminiModels(silent) {
   }
   if (!silent && hint) hint.textContent = '⏳ جاري جلب النماذج المتاحة لمفتاحك...';
   try {
-    var res = await fetch(geminiUrl('/v1beta/models?pageSize=100'), { headers: { 'x-goog-api-key': settings.geminiKey } });
+    var res = await fetchWithTimeout(geminiUrl('/v1beta/models?pageSize=100'), { headers: { 'x-goog-api-key': settings.geminiKey } }, 10000);
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error((data.error && data.error.message) || ('HTTP ' + res.status));
     var list = (data.models || []).filter(function (m) {
@@ -1922,7 +1936,7 @@ async function geminiDirectGenerate(opts) {
     var url = geminiUrl('/v1beta/models/' + encodeURIComponent(model) + ':generateContent');
     var res;
     try {
-      res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': settings.geminiKey }, body: JSON.stringify(body) });
+      res = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': settings.geminiKey }, body: JSON.stringify(body) }, 90000);
     } catch (e) {
       var netMsg = e && e.message ? e.message : '';
       lastErr = new Error('تعذّر الاتصال بخدمة Gemini (تحقق من الإنترنت). ' + netMsg);
@@ -2059,7 +2073,7 @@ async function openaiCompatGenerate(opts, provider) {
     if (isOR) { headers['X-Title'] = 'Smart Attendance Flutter Studio'; try { headers['HTTP-Referer'] = location.origin; } catch (e) {} }
     var res;
     try {
-      res = await fetch(openAICompatUrl(base, '/chat/completions'), { method: 'POST', headers: headers, body: JSON.stringify(body) });
+      res = await fetchWithTimeout(openAICompatUrl(base, '/chat/completions'), { method: 'POST', headers: headers, body: JSON.stringify(body) }, 90000);
     } catch (e) {
       lastErr = new Error('تعذّر الاتصال بـ ' + name + ' (تحقق من الإنترنت والرابط). ' + (e && e.message ? e.message : ''));
       await sleep(1500 * (attempt + 1)); continue;
@@ -2100,7 +2114,17 @@ async function geminiGenerate(opts) {
   var p = activeProvider();
   if (p === 'openrouter' || p === 'openai_compat') return openaiCompatGenerate(opts, p);
   if (p === 'gemini_proxy' && !String(settings.geminiProxyUrl || '').trim()) throw new Error('اخترت «Gemini عبر بروكسي مخصص» لكن رابط البروكسي غير مُدخل. افتح الإعدادات وأدخله.');
-  return geminiDirectGenerate(opts);
+  try {
+    return await geminiDirectGenerate(opts);
+  } catch (e) {
+    var blocked = e && (e.geoBlocked || detectGeoBlock(e.message || '', 0, GEMINI_DIRECT_BASE) || /abort|مهلة|failed to fetch|network/i.test(e.message || ''));
+    if (p === 'gemini' && blocked && String(settings.openrouterApiKey || '').trim()) {
+      toast('🌐 تعذّر Gemini بدون VPN — تم التحويل تلقائياً إلى OpenRouter');
+      return openaiCompatGenerate(opts, 'openrouter');
+    }
+    if (p === 'gemini' && blocked) showGeoBanner('network');
+    throw e;
+  }
 }
 
 /* ---------------------------- connection tests ---------------------------- */
@@ -2110,7 +2134,7 @@ async function testGemini() {
   try {
     if (!settings.geminiKey) throw new Error('أدخل المفتاح أولاً.');
     await fetchAvailableGeminiModels(false);
-    var res = await fetch(geminiUrl('/v1beta/models/' + encodeURIComponent(settings.model) + ':generateContent'), {
+    var res = await fetchWithTimeout(geminiUrl('/v1beta/models/' + encodeURIComponent(settings.model) + ':generateContent'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': settings.geminiKey },
       body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }], generationConfig: { maxOutputTokens: 8 } })
@@ -3094,7 +3118,7 @@ function init() {
  *  v5 — smart services (consult mode, diff gate, auto-fix, explorer,
  *  presets, sessions, force update). All keys stay in localStorage only.
  * ==================================================================== */
-var STUDIO_VERSION = 'v11';
+var STUDIO_VERSION = 'v1.1';
 var LS5 = {
   sessions: 'smart_attendance_studio_sessions_v5',
   prompts: 'smart_attendance_studio_custom_prompts_v5'
@@ -3574,7 +3598,7 @@ async function fetchJobLog(jobId) {
   var url = 'https://api.github.com/repos/' + r.full + '/actions/jobs/' + jobId + '/logs';
   try {
     var logCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-    var logTimer = logCtrl ? setTimeout(function () { try { logCtrl.abort(); } catch (x) {} }, 20000) : null;
+    var logTimer = logCtrl ? setTimeout(function () { try { logCtrl.abort(); } catch (x) {} }, 10000) : null;
     var res;
     try {
       res = await fetch(url, { headers: ghHeaders(), cache: 'no-store', redirect: 'follow', signal: logCtrl ? logCtrl.signal : undefined });
@@ -4115,7 +4139,7 @@ async function fetchOpenrouterModels() {
   hint.textContent = '⏳ جاري جلب قائمة نماذج OpenRouter...';
   var t0 = Date.now();
   try {
-    var res = await fetch(OPENROUTER_BASE + '/models', { cache: 'no-store' });
+    var res = await fetchWithTimeout(OPENROUTER_BASE + '/models', { cache: 'no-store' }, 10000);
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     var ids = ((data && data.data) || []).map(function (m) { return m && m.id; }).filter(Boolean).sort();
@@ -4142,7 +4166,7 @@ function showGeoBanner(kind) {
 /* ---------------------------- connection tester ---------------------------- */
 async function timedFetch(url, init, timeoutMs) {
   var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 15000) : null;
+  var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 10000) : null;
   var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
   try {
     var opts = Object.assign({ cache: 'no-store' }, init || {});
@@ -4164,6 +4188,45 @@ function errText(r) {
   if (d && d.message) return d.message;
   return (r.text || '').slice(0, 200);
 }
+
+async function refreshNetStatusLine() {
+  var el = $('netStatusLine');
+  if (!el) return;
+  el.className = 'test-result';
+  el.textContent = '⏳ جاري فحص GitHub ومزوّد الذكاء الاصطناعي...';
+  var p = activeProvider();
+  var ghP = timedFetch('https://api.github.com/', { headers: settings.githubToken ? { 'Authorization': 'Bearer ' + settings.githubToken } : {} }, 8000);
+  var aiUrl = '';
+  var aiInit = {};
+  if (p === 'openrouter') {
+    aiUrl = OPENROUTER_BASE + '/models';
+  } else if (p === 'openai_compat') {
+    var base = settings.openaiBaseUrl || '';
+    if (!base) {
+      var gh0 = await ghP;
+      el.textContent = 'GitHub: ' + (gh0.error ? 'غير متاح — ' + gh0.error : 'متاح (' + gh0.status + ')') + ' · الذكاء الاصطناعي: لم يُدخل رابط المزوّد بعد.';
+      return;
+    }
+    aiUrl = openAICompatUrl(base, '/models');
+    if (settings.openaiApiKey) aiInit.headers = { 'Authorization': 'Bearer ' + settings.openaiApiKey };
+  } else {
+    aiUrl = geminiUrl('/v1beta/models?pageSize=1');
+    if (settings.geminiKey) aiInit.headers = { 'x-goog-api-key': settings.geminiKey };
+  }
+  var pair = await Promise.all([ghP, timedFetch(aiUrl, aiInit, 8000)]);
+  var ghR = pair[0], aiR = pair[1];
+  var ghTxt = ghR.error ? ('غير متاح — ' + ghR.error) : ('متاح (' + ghR.status + '، ' + ghR.ms + ' ms)');
+  var aiName = providerShort(p);
+  var aiMsg = errText(aiR);
+  var geo = (p === 'gemini') && (detectGeoBlock(aiMsg, aiR.status, GEMINI_DIRECT_BASE) || (!!aiR.error && detectGeoBlock(aiR.error, 0, GEMINI_DIRECT_BASE)));
+  var aiTxt;
+  if (geo) aiTxt = 'محظور جغرافياً بدون VPN — اختر OpenRouter أو Groq أو DeepSeek';
+  else if (aiR.error) aiTxt = 'غير متاح — ' + aiR.error;
+  else aiTxt = 'استجاب (' + aiR.status + '، ' + aiR.ms + ' ms)';
+  el.className = 'test-result' + ((ghR.error || aiR.error || geo) ? ' err' : ' ok');
+  el.textContent = 'GitHub: ' + ghTxt + ' · ' + aiName + ': ' + aiTxt;
+}
+
 async function runConnectionTest() {
   readSettingsForm();
   var out = $('connTestResult'), pill = $('connStatusPill'), btn = $('connTestBtn');

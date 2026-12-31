@@ -1,9 +1,9 @@
-const CACHE_NAME = 'smart-attendance-studio-pwa-v1';
+const CACHE_NAME = 'smart-attendance-studio-pwa-v1.1';
 const CACHE_PREFIX = 'smart-attendance-studio-pwa-';
 const SHELL_ROOT = './';
 const SHELL_DOC = './index.html';
 const STATIC_ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
-const NET_TIMEOUT_MS = 5000;
+const NET_TIMEOUT_MS = 2500;
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -11,7 +11,7 @@ self.addEventListener('install', (event) => {
     // Cache each shell file independently so one failure does not drop the whole shell.
     await Promise.all(STATIC_ASSETS.map(async (asset) => {
       try {
-        const resp = await fetchWithTimeout(new Request(asset, { cache: 'reload' }), 15000);
+        const resp = await fetchWithTimeout(new Request(asset, { cache: 'reload' }), 8000);
         if (resp && resp.ok) await cache.put(asset, resp);
       } catch (e) { /* keep going; activation still happens and runtime caching fills gaps */ }
     }));
@@ -122,7 +122,7 @@ self.addEventListener('fetch', (event) => {
         return cached;
       }
       try {
-        const resp = await fetchWithTimeout(request, 8000);
+        const resp = await fetchWithTimeout(request, 2500);
         if (resp && resp.status === 200) event.waitUntil(storeShell(resp.clone()));
         return resp;
       } catch (e) {
@@ -141,7 +141,7 @@ self.addEventListener('fetch', (event) => {
       return cached;
     }
     try {
-      const resp = await fetchWithTimeout(request, 8000);
+      const resp = await fetchWithTimeout(request, 2500);
       if (resp && resp.status === 200) {
         const copy = resp.clone();
         event.waitUntil(cache.put(request, copy));
